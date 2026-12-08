@@ -1,8 +1,9 @@
 # dotfiles
 
-Personal development environment for macOS and common Linux distros.
+Personal development environment for macOS, common Linux distros and Windows.
 
 **Stack:** zsh · vim · tmux · pure · chezmoi · Homebrew
+**Windows:** PowerShell 7 · oh-my-posh · PSReadLine · Windows Terminal · winget ([see below](#windows))
 
 ---
 
@@ -44,6 +45,7 @@ bash scripts/apply_dotfiles.sh
 | Fedora   | `dnf` |
 | Arch Linux | `pacman` |
 | openSUSE / SUSE | `zypper` |
+| Windows 10 / 11 | `winget` (separate PowerShell flow, see [Windows](#windows)) |
 
 Unsupported Linux distros fail fast with a clear message instead of guessing the wrong package manager.
 
@@ -118,13 +120,74 @@ dotfiles/
 │   ├── macos.sh        # macOS defaults
 │   ├── ubuntu.sh       # Ubuntu extras (locale, etc.)
 │   └── fedora.sh       # Fedora extras
-└── scripts/
-    ├── brew_shellenv.sh # shared Homebrew discovery helper
-    ├── detect_os.sh    # sets $OS / $DISTRO
-    ├── apply_dotfiles.sh
-    ├── install_brew.sh
-    └── install_packages.sh
+├── scripts/
+│   ├── brew_shellenv.sh # shared Homebrew discovery helper
+│   ├── detect_os.sh    # sets $OS / $DISTRO
+│   ├── apply_dotfiles.sh
+│   ├── install_brew.sh
+│   └── install_packages.sh
+└── windows/            # Windows flow (PowerShell, independent of the above)
+    ├── bootstrap.ps1   # irm-able entry point
+    ├── install.ps1     # winget packages, then runs setup.ps1 in PowerShell 7
+    ├── setup.ps1       # modules, theme, $PROFILE stub, font, Windows Terminal
+    ├── profile.ps1     # the PowerShell 7 profile
+    └── winget-packages.txt
 ```
+
+---
+
+## Windows
+
+The Windows setup is a separate PowerShell flow; the bash/chezmoi steps above don't run on Windows.
+
+### Fresh machine
+
+In Windows PowerShell (or PowerShell 7):
+
+```powershell
+irm https://raw.githubusercontent.com/ssspetrovic/dotfiles/main/windows/bootstrap.ps1 | iex
+```
+
+This installs `git` with winget if missing, clones this repo to `~/.dotfiles`, and runs `windows/install.ps1`.
+
+### Already cloned
+
+```powershell
+powershell -ExecutionPolicy Bypass -File $HOME\.dotfiles\windows\install.ps1
+```
+
+Options: `-Theme <name>` picks another [oh-my-posh theme](https://ohmyposh.dev/docs/themes) (default `clean-detailed`); `-SkipPackages` skips winget and only re-applies configuration. `setup.ps1` can also be run on its own with `pwsh -NoProfile -File`.
+
+### What it does
+
+| Step | Details |
+| ---- | ------- |
+| Execution policy | Sets `CurrentUser` to `RemoteSigned` if scripts are blocked (needed for `$PROFILE`) |
+| winget | Packages in `windows/winget-packages.txt`: Git, PowerShell 7, Windows Terminal, oh-my-posh, GitHub CLI |
+| PowerShell modules | `CompletionPredictor` (parameter suggestions while typing) |
+| oh-my-posh theme | Downloads the chosen theme to `~/.config/ohmyposh/theme.omp.json` |
+| Profile | Writes a stub to `$PROFILE` (PowerShell 7) that dot-sources `windows/profile.ps1` |
+| Font | Uses Cascadia Code NF (ships with Windows 11), or installs CaskaydiaCove Nerd Font if it's missing |
+| Windows Terminal | Default profile → PowerShell 7; order: PowerShell 7 first, Windows PowerShell last; `-NoLogo` on both; font face |
+
+Existing `$PROFILE` and `settings.json` files are backed up as `*.bak-<timestamp>` before they are changed. Re-running is safe: unchanged files are left alone. Only the keys listed above are touched in `settings.json`; colour schemes, other profiles and their settings stay as they are.
+
+### Themes and licensing
+
+oh-my-posh themes are **not** committed to this repo. They are MIT-licensed files from [JanDeDobbeleer/oh-my-posh](https://github.com/JanDeDobbeleer/oh-my-posh), downloaded at setup time from the tag matching the installed oh-my-posh version. To use a theme of your own instead, put it in `~/.config/ohmyposh/theme.omp.json` and run with `-Theme none`, which skips the download and keeps that file.
+
+### PowerShell key bindings
+
+| Key | Action |
+| --- | ------ |
+| *(typing)* | Suggestion list from history + parameter names |
+| `F2` | Toggle list / inline suggestions |
+| `→` / `Ctrl+→` | Accept suggestion / next word |
+| `Tab` | Completion menu (commands, parameters, paths) |
+| `Ctrl+Space` | Completion menu with descriptions |
+| `↑` / `↓` | History search for lines starting with the typed text |
+
+Machine-specific PowerShell settings go in `~/.profile.local.ps1`, which the profile loads if it exists.
 
 ---
 

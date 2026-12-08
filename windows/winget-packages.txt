@@ -1,0 +1,6 @@
+# winget package IDs installed by windows/install.ps1 (one per line, # = comment)
+Git.Git
+Microsoft.PowerShell
+Microsoft.WindowsTerminal
+JanDeDobbeleer.OhMyPosh
+GitHub.cli
