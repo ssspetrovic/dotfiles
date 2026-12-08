@@ -28,3 +28,6 @@ fi
 # leak into a child zsh of a different version (e.g. system zsh -> brew zsh).
 typeset +x FPATH
 typeset -U path fpath
+
+# User-local scripts (e.g. tmux-copy, which chezmoi installs here) come first.
+path=("$HOME/.local/bin" $path)
