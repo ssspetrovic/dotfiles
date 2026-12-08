@@ -16,6 +16,7 @@ if filereadable(s:plug_path)
   Plug 'jiangmiao/auto-pairs'
   Plug 'tpope/vim-commentary'
   Plug 'Yggdroot/indentLine'
+  Plug 'christoomey/vim-tmux-navigator'  " pairs with the tmux plugin: C-h/j/k/l across vim splits and tmux panes
 
   call plug#end()
 endif
@@ -60,10 +61,13 @@ nnoremap <leader>n :NERDTreeToggle<CR>
 nnoremap <leader>w :w<CR>
 nnoremap <leader>q :q<CR>
 
-nnoremap <C-h> <C-w>h
-nnoremap <C-j> <C-w>j
-nnoremap <C-k> <C-w>k
-nnoremap <C-l> <C-w>l
+" vim-tmux-navigator maps C-h/j/k/l itself; fall back to plain split moves without it.
+if !isdirectory(expand('~/.vim/plugged/vim-tmux-navigator'))
+  nnoremap <C-h> <C-w>h
+  nnoremap <C-j> <C-w>j
+  nnoremap <C-k> <C-w>k
+  nnoremap <C-l> <C-w>l
+endif
 
 colorscheme default
 set background=dark

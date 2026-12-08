@@ -52,10 +52,10 @@ Unsupported Linux distros fail fast with a clear message instead of guessing the
 ## What Gets Installed
 
 ### Native package manager
-Core system tools only: `git`, `curl`, `wget`, `zsh`, `vim`, `tmux`, plus the platform compiler toolchain:
+Core system tools only: `git`, `curl`, `wget`, `zsh`, `vim`, `tmux`, plus `htop` and the clipboard tools `xclip` / `wl-clipboard` (skipped on RHEL-family distros, where they live in EPEL) and the platform compiler toolchain:
 
 - Debian / Ubuntu: `build-essential`
-- Fedora: `gcc`, `gcc-c++`, `make`, `wl-clipboard`, `xclip`
+- Fedora: `gcc`, `gcc-c++`, `make`
 - Arch Linux: `base-devel`
 - openSUSE / SUSE: `patterns-devel-base-devel_basis`
 - macOS: Xcode Command Line Tools via `xcode-select`
@@ -233,12 +233,12 @@ The status bar shows prefix/copy-mode state plus CPU and RAM once TPM plugins ha
 
 **Xcode Command Line Tools timeout on macOS:** If the macOS installer dialog is dismissed or stalls, complete `xcode-select --install` manually and re-run `bootstrap.sh` or `install.sh`.
 
-**LDAP / SSSD users:** `usermod` only works for local `/etc/passwd` users. For directory-backed accounts, run `chsh -s "$(command -v zsh)"` if your site allows it, or ask your admin to set `loginShell`.
+**LDAP / SSSD users:** `usermod` only works for local `/etc/passwd` users. For directory-backed accounts, run `chsh -s /usr/bin/zsh` if your site allows it, or ask your admin to set `loginShell`.
 
-**Running as root:** A bare root shell has no reliable target user, so `install.sh` skips changing the login shell. Set `DOTFILES_TARGET_USER=<username>` if you intentionally need to manage another local user from root.
+**Running as root:** Homebrew does not support root, so `install.sh` skips Homebrew and the Brewfile when run as root (and applying dotfiles, unless chezmoi is already installed). A bare root shell also has no reliable target user, so it skips changing the login shell. Set `DOTFILES_TARGET_USER=<username>` if you intentionally need to manage another local user from root.
 
 **Locale error on Ubuntu:** Run `sudo locale-gen en_US.UTF-8 && sudo update-locale LANG=en_US.UTF-8` then re-login.
 
-**tmux mouse copy on Linux:** Mouse selections use tmux copy mode when `mouse on` is enabled. On Fedora, `wl-copy` handles Wayland sessions and `xclip` handles X11; both are installed by `install.sh`.
+**tmux copy on Linux / WSL:** `y` in copy mode and mouse selections pipe through `~/.local/bin/tmux-copy`, which uses `wl-copy` in Wayland sessions, `xclip`/`xsel` in X11 sessions, `pbcopy` on macOS and `clip.exe` on WSL without WSLg. Over SSH with none of those available, tmux falls back to OSC 52 if your terminal supports it.
 
 **Icons look broken:** Install one of the Nerd Fonts (NF) and set it as the main font in your terminal of choice.

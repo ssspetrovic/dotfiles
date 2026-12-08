@@ -47,14 +47,18 @@ COMMON_PACKAGES=(
   tmux
   unzip
   tree
-  htop
+)
+
+# X11 / Wayland clipboard tools, used by tmux copy mode (see dot_tmux.conf).
+CLIPBOARD_PACKAGES=(
+  xclip
+  wl-clipboard
 )
 
 UBUNTU_EXTRA=(
   build-essential
   ca-certificates
   gnupg
-  software-properties-common
 )
 
 FEDORA_EXTRA=(
@@ -63,8 +67,6 @@ FEDORA_EXTRA=(
   make
   ca-certificates
   gnupg2
-  wl-clipboard
-  xclip
 )
 
 ARCH_EXTRA=(
@@ -85,23 +87,32 @@ case "$OS" in
     info "Updating apt..."
     as_root apt-get update -qq
     info "Installing packages..."
-    as_root apt-get install -y "${COMMON_PACKAGES[@]}" "${UBUNTU_EXTRA[@]}"
+    # software-properties-common (add-apt-repository) is Ubuntu-only; Debian 13 dropped it.
+    if [[ "$DISTRO" == "ubuntu" ]]; then
+      UBUNTU_EXTRA+=(software-properties-common)
+    fi
+    as_root apt-get install -y "${COMMON_PACKAGES[@]}" htop "${CLIPBOARD_PACKAGES[@]}" "${UBUNTU_EXTRA[@]}"
     ;;
   fedora)
     info "Updating dnf..."
     as_root dnf check-update -q || true # dnf returns 100 if updates available — not an error
     info "Installing packages..."
+    # RHEL/Rocky/Alma (ID_LIKE=fedora) only ship htop and the clipboard tools in
+    # EPEL, so install them on Fedora proper only.
+    if [[ "$DISTRO" == "fedora" ]]; then
+      FEDORA_EXTRA+=(htop "${CLIPBOARD_PACKAGES[@]}")
+    fi
     as_root dnf install -y "${COMMON_PACKAGES[@]}" "${FEDORA_EXTRA[@]}"
     ;;
   arch)
     info "Updating pacman and installing packages..."
-    as_root pacman -Syu --needed --noconfirm "${COMMON_PACKAGES[@]}" "${ARCH_EXTRA[@]}"
+    as_root pacman -Syu --needed --noconfirm "${COMMON_PACKAGES[@]}" htop "${CLIPBOARD_PACKAGES[@]}" "${ARCH_EXTRA[@]}"
     ;;
   opensuse)
     info "Refreshing zypper..."
     as_root zypper --non-interactive refresh
     info "Installing packages..."
-    as_root zypper --non-interactive install --no-recommends "${COMMON_PACKAGES[@]}" "${OPENSUSE_EXTRA[@]}"
+    as_root zypper --non-interactive install --no-recommends "${COMMON_PACKAGES[@]}" htop "${CLIPBOARD_PACKAGES[@]}" "${OPENSUSE_EXTRA[@]}"
     ;;
   macos)
     # On macOS, most of COMMON_PACKAGES come via Homebrew (Brewfile).

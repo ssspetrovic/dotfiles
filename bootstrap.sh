@@ -58,18 +58,13 @@ detect_os() {
   fi
 }
 
-OS=$(detect_os)
-info "Detected OS: $OS"
-
-wait_for_command() {
-  local command_name="$1"
-  local install_label="$2"
-  local max_wait_seconds="${3:-600}"
+wait_for_clt() {
+  local max_wait_seconds="${1:-600}"
   local waited=0
 
-  while ! command -v "$command_name" &>/dev/null; do
+  while ! xcode-select -p &>/dev/null; do
     if (( waited >= max_wait_seconds )); then
-      error "$install_label did not finish within ${max_wait_seconds}s; complete it manually and re-run bootstrap.sh"
+      error "Xcode Command Line Tools did not finish within ${max_wait_seconds}s; complete the install manually and re-run bootstrap.sh"
     fi
     sleep 5
     waited=$((waited + 5))
@@ -78,6 +73,18 @@ wait_for_command() {
 
 # ── install git if missing ─────────────────────────────────────────────────────
 install_git() {
+  # macOS ships a /usr/bin/git stub even without the Command Line Tools, so
+  # `command -v git` is not enough there: check for the CLT themselves.
+  if [[ "$OS" == "macos" ]]; then
+    if xcode-select -p &>/dev/null; then
+      info "Xcode Command Line Tools already installed"
+    else
+      info "Installing Xcode Command Line Tools..."
+      xcode-select --install 2>/dev/null || true
+      wait_for_clt
+    fi
+    return
+  fi
   if command -v git &>/dev/null; then
     info "git already installed"
     return
@@ -94,26 +101,32 @@ install_git() {
       as_root zypper --non-interactive refresh
       as_root zypper --non-interactive install --no-recommends git
       ;;
-    macos)
-      # xcode-select triggers the git stub which installs CLI tools
-      xcode-select --install 2>/dev/null || true
-      # Wait for installation to complete
-      wait_for_command git "Xcode Command Line Tools"
-      ;;
   esac
 }
 
-install_git
+# ── main ──────────────────────────────────────────────────────────────────────
+# Everything runs from main, called on the last line, so a truncated
+# `curl | bash` download never executes a partial script.
+main() {
+  OS=$(detect_os)
+  info "Detected OS: $OS"
 
-# ── clone or update dotfiles ───────────────────────────────────────────────────
-if [[ -d "$DOTFILES_DIR/.git" ]]; then
-  info "dotfiles already cloned, pulling latest..."
-  git -C "$DOTFILES_DIR" pull --rebase
-else
-  info "Cloning dotfiles to $DOTFILES_DIR..."
-  git clone "$DOTFILES_REPO" "$DOTFILES_DIR"
-fi
+  install_git
 
-# ── hand off to install.sh ─────────────────────────────────────────────────────
-info "Handing off to install.sh..."
-bash "$DOTFILES_DIR/install.sh"
+  # ── clone or update dotfiles ──────────────────────────────────────────────
+  if [[ -d "$DOTFILES_DIR/.git" ]]; then
+    info "dotfiles already cloned, pulling latest..."
+    if ! git -C "$DOTFILES_DIR" pull --ff-only; then
+      warning "Could not fast-forward $DOTFILES_DIR (local changes or diverged history); continuing with the existing checkout"
+    fi
+  else
+    info "Cloning dotfiles to $DOTFILES_DIR..."
+    git clone "$DOTFILES_REPO" "$DOTFILES_DIR"
+  fi
+
+  # ── hand off to install.sh ────────────────────────────────────────────────
+  info "Handing off to install.sh..."
+  bash "$DOTFILES_DIR/install.sh"
+}
+
+main "$@"

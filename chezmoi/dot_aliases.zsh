@@ -7,12 +7,14 @@ elif [[ "$OSTYPE" == darwin* ]]; then
   alias ls='ls -G'
   alias ll='ls -lahG'
   alias la='ls -aG'
-  alias lt='find . -print'
 else
   alias ls='ls --color=auto'
   alias ll='ls -lah --color=auto'
   alias la='ls -a --color=auto'
-  alias lt='find . -print'
+fi
+if ! command -v eza &>/dev/null; then
+  # `function` form: not subject to alias expansion if lt was aliased earlier.
+  function lt { find "${1:-.}" -print; }
 fi
 alias l='ls'
 
