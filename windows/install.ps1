@@ -23,9 +23,22 @@ function Update-SessionPath {
 # -- step 1: allow local scripts (needed for $PROFILE) ------------------------
 Write-Section 'Execution policy'
 $policy = Get-ExecutionPolicy -Scope CurrentUser
-if ($policy -in 'Undefined', 'Restricted', 'AllSigned') {
-    Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force
-    Write-Info "CurrentUser policy: $policy -> RemoteSigned"
+# A Group Policy setting wins over CurrentUser, and Set-ExecutionPolicy errors under it
+$gpoPolicy = Get-ExecutionPolicy -List |
+    Where-Object { $_.Scope -in 'MachinePolicy', 'UserPolicy' -and $_.ExecutionPolicy -ne 'Undefined' } |
+    Select-Object -First 1
+if ($gpoPolicy) {
+    Write-Warn "Execution policy is set by Group Policy ($($gpoPolicy.Scope): $($gpoPolicy.ExecutionPolicy)); leaving it alone"
+} elseif ($policy -eq 'AllSigned') {
+    # A deliberate hardening choice; don't weaken it
+    Write-Warn 'CurrentUser policy is AllSigned; leaving it alone (an unsigned $PROFILE will not load)'
+} elseif ($policy -in 'Undefined', 'Restricted') {
+    try {
+        Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force
+        Write-Info "CurrentUser policy: $policy -> RemoteSigned"
+    } catch {
+        Write-Warn "Could not set execution policy: $($_.Exception.Message)"
+    }
 } else {
     Write-Info "CurrentUser policy already $policy"
 }
@@ -40,8 +53,13 @@ if ($SkipPackages) {
     $ids = Get-Content (Join-Path $PSScriptRoot 'winget-packages.txt') |
         ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ }
     foreach ($id in $ids) {
+        # In Windows PowerShell 5.1, redirected native stderr becomes error records,
+        # which 'Stop' would turn into a terminating error
+        $ErrorActionPreference = 'Continue'
         winget list --id $id --exact --accept-source-agreements *> $null
-        if ($LASTEXITCODE -eq 0) {
+        $listed = $LASTEXITCODE -eq 0
+        $ErrorActionPreference = 'Stop'
+        if ($listed) {
             Write-Info "$id already installed"
             continue
         }

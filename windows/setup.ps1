@@ -85,21 +85,32 @@ if ($current -and $current.Trim() -eq $stub.Trim()) {
 }
 
 # -- Nerd Font ----------------------------------------------------------------
-# Windows 11 ships Cascadia Code NF; fall back to the Nerd Fonts build otherwise.
+# Use Cascadia Code NF if it is installed, else the Nerd Fonts build (CaskaydiaCove),
+# installing it only when neither is present.
 Write-Section 'Font'
 $fontFace = 'Cascadia Code NF'
+$nerdFace = 'CaskaydiaCove Nerd Font'
 $fontKeys = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts',
             'HKCU:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts'
 $installedFonts = $fontKeys | Where-Object { Test-Path $_ } |
     ForEach-Object { (Get-Item $_).Property }
 if ($installedFonts -match '^Cascadia Code NF\b') {
     Write-Info "$fontFace is installed"
+} elseif ($installedFonts -match '^CaskaydiaCove') {
+    $fontFace = $nerdFace
+    Write-Info "$fontFace is installed"
 } elseif (Get-Command oh-my-posh -ErrorAction SilentlyContinue) {
-    Write-Info "$fontFace not found; installing CaskaydiaCove Nerd Font via oh-my-posh"
+    Write-Info "$fontFace not found; installing $nerdFace via oh-my-posh"
     oh-my-posh font install CascadiaCode --user
-    $fontFace = 'CaskaydiaCove Nerd Font'
+    if ($LASTEXITCODE -eq 0) {
+        $fontFace = $nerdFace
+    } else {
+        Write-Warn "Font install failed (exit $LASTEXITCODE); leaving the Windows Terminal font unchanged"
+        $fontFace = $null
+    }
 } else {
     Write-Warn "$fontFace not found and oh-my-posh is unavailable to install a Nerd Font"
+    $fontFace = $null
 }
 
 # -- Windows Terminal ---------------------------------------------------------
@@ -159,10 +170,12 @@ foreach ($path in $terminalSettings) {
 
     Set-Prop $settings 'defaultProfile' $Pwsh7Guid
 
-    if ($null -eq $settings.profiles.defaults) { Set-Prop $settings.profiles 'defaults' ([pscustomobject]@{}) }
-    $defaults = $settings.profiles.defaults
-    if ($null -eq $defaults.font) { Set-Prop $defaults 'font' ([pscustomobject]@{}) }
-    Set-Prop $defaults.font 'face' $fontFace
+    if ($fontFace) {
+        if ($null -eq $settings.profiles.defaults) { Set-Prop $settings.profiles 'defaults' ([pscustomobject]@{}) }
+        $defaults = $settings.profiles.defaults
+        if ($null -eq $defaults.font) { Set-Prop $defaults 'font' ([pscustomobject]@{}) }
+        Set-Prop $defaults.font 'face' $fontFace
+    }
 
     $json = $settings | ConvertTo-Json -Depth 32
     if ($json -eq (Get-Content -Raw $path | ConvertFrom-Json | ConvertTo-Json -Depth 32)) {
@@ -171,7 +184,7 @@ foreach ($path in $terminalSettings) {
     }
     Backup-File $path
     Set-Content -Path $path -Value $json
-    Write-Info "Updated $path (default: PowerShell 7, order, -NoLogo, font: $fontFace)"
+    Write-Info "Updated $path (default: PowerShell 7, order, -NoLogo, font: $(if ($fontFace) { $fontFace } else { 'unchanged' }))"
 }
 
 Write-Info 'Setup complete'

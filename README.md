@@ -162,12 +162,12 @@ Options: `-Theme <name>` picks another [oh-my-posh theme](https://ohmyposh.dev/d
 
 | Step | Details |
 | ---- | ------- |
-| Execution policy | Sets `CurrentUser` to `RemoteSigned` if scripts are blocked (needed for `$PROFILE`) |
+| Execution policy | Sets `CurrentUser` to `RemoteSigned` if it is `Undefined` or `Restricted`; leaves `AllSigned` and Group Policy settings alone |
 | winget | Packages in `windows/winget-packages.txt`: Git, PowerShell 7, Windows Terminal, oh-my-posh, GitHub CLI |
 | PowerShell modules | `CompletionPredictor` (parameter suggestions while typing) |
 | oh-my-posh theme | Downloads the chosen theme to `~/.config/ohmyposh/theme.omp.json` |
 | Profile | Writes a stub to `$PROFILE` (PowerShell 7) that dot-sources `windows/profile.ps1` |
-| Font | Uses Cascadia Code NF (ships with Windows 11), or installs CaskaydiaCove Nerd Font if it's missing |
+| Font | Uses Cascadia Code NF or CaskaydiaCove Nerd Font if installed, otherwise installs CaskaydiaCove Nerd Font; the Terminal font is left alone if that fails |
 | Windows Terminal | Default profile → PowerShell 7; order: PowerShell 7 first, Windows PowerShell last; `-NoLogo` on both; font face |
 
 Existing `$PROFILE` and `settings.json` files are backed up as `*.bak-<timestamp>` before they are changed. Re-running is safe: unchanged files are left alone. Only the keys listed above are touched in `settings.json`; colour schemes, other profiles and their settings stay as they are.
