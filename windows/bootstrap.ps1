@@ -20,6 +20,7 @@ function Invoke-Bootstrap {
         Write-Info 'Installing git...'
         winget install --id Git.Git --exact --source winget --silent `
             --accept-package-agreements --accept-source-agreements
+        if ($LASTEXITCODE -ne 0) { throw "winget could not install Git (exit $LASTEXITCODE)" }
         $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
                     [Environment]::GetEnvironmentVariable('Path', 'User')
     }
@@ -36,6 +37,8 @@ function Invoke-Bootstrap {
 
     Write-Info 'Handing off to windows/install.ps1...'
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'windows\install.ps1')
+    # throw, not exit: under `irm | iex` exit would close the user's shell
+    if ($LASTEXITCODE -ne 0) { throw "windows/install.ps1 failed (exit $LASTEXITCODE)" }
 }
 
 Invoke-Bootstrap

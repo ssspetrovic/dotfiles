@@ -170,7 +170,7 @@ Options: `-Theme <name>` picks another [oh-my-posh theme](https://ohmyposh.dev/d
 | Font | Uses Cascadia Code NF or CaskaydiaCove Nerd Font if installed, otherwise installs CaskaydiaCove Nerd Font; the Terminal font is left alone if that fails |
 | Windows Terminal | Default profile → PowerShell 7; order: PowerShell 7 first, Windows PowerShell last; `-NoLogo` on both; font face |
 
-Existing `$PROFILE` and `settings.json` files are backed up as `*.bak-<timestamp>` before they are changed. Re-running is safe: unchanged files are left alone. Only the keys listed above are touched in `settings.json`; colour schemes, other profiles and their settings stay as they are.
+Existing `$PROFILE` and `settings.json` files are backed up as `*.bak-<timestamp>` before they are changed. Re-running is safe: unchanged files are left alone. Only the keys listed above are changed in `settings.json`; colour schemes, other profiles and their settings keep their values. The file is rewritten as plain JSON, so comments and custom formatting are lost (the `.bak` copy keeps them).
 
 ### Themes and licensing
 

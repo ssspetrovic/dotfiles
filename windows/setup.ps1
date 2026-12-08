@@ -68,10 +68,11 @@ if ($Theme -eq 'none') {
 # $PROFILE only dot-sources the repo file, so edits in the repo apply directly.
 Write-Section 'PowerShell profile'
 $repoProfile = Join-Path $PSScriptRoot 'profile.ps1'
+$quotedProfile = $repoProfile.Replace("'", "''")   # escape for a single-quoted string
 $stub = @"
 # Managed by dotfiles - edit $repoProfile instead.
 # Machine-specific settings go in ~/.profile.local.ps1
-. '$repoProfile'
+. '$quotedProfile'
 "@
 $profilePath = $PROFILE.CurrentUserCurrentHost
 New-Item -ItemType Directory -Force (Split-Path $profilePath) | Out-Null
@@ -123,6 +124,10 @@ $terminalSettings = @(
 
 function Add-NoLogo([string]$CommandLine) {
     if ($CommandLine -match '(?i)\s-NoLogo\b') { return $CommandLine }
+    # Insert right after the executable: anything after -Command/-File belongs to them
+    if ($CommandLine -match '^\s*("[^"]*"|\S+)(.*)$') {
+        return "$($Matches[1]) -NoLogo$($Matches[2])"
+    }
     return "$CommandLine -NoLogo"
 }
 
@@ -157,6 +162,8 @@ foreach ($path in $terminalSettings) {
         }
     }
     Set-Prop $ps7 'commandline' (Add-NoLogo ($ps7.commandline ?? 'pwsh.exe'))
+    # It becomes the default profile below, which Terminal rejects while hidden
+    Set-Prop $ps7 'hidden' $false
 
     $winPs = $list | Where-Object guid -eq $WinPsGuid
     if ($winPs) {
