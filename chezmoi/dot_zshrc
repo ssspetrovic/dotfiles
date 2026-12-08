@@ -17,7 +17,7 @@ setopt EXTENDED_HISTORY       # save timestamp + duration
 setopt AUTO_CD                # cd by typing directory name
 setopt CORRECT                # correct typos in commands
 setopt NO_CASE_GLOB           # case-insensitive globbing
-setopt GLOB_COMPLETE          # don't insert first match; show completion menu
+setopt GLOB_COMPLETE          # complete glob patterns via menu instead of expanding them
 setopt EXTENDED_GLOB
 setopt INTERACTIVE_COMMENTS   # allow pasted '#' comment lines in interactive shells
 
@@ -27,22 +27,20 @@ if [[ -z "$BREW_PREFIX" ]] && command -v brew &>/dev/null; then
   BREW_PREFIX="$(brew --prefix 2>/dev/null)"
 fi
 
-# Avoid inherited stale FPATH entries from old zsh/Homebrew installs.
-unset FPATH
+# Drop fpath entries that no longer exist (e.g. from an old zsh/Homebrew
+# install), but keep the running zsh's own function dirs and system dirs.
+fpath=(${^fpath}(N-/))
 
-if [[ -n "$BREW_PREFIX" ]]; then
-  fpath=(
-    "$BREW_PREFIX/share/zsh/functions"
-    "$BREW_PREFIX/share/zsh/site-functions"
-    $fpath
-  )
+if [[ -n "$BREW_PREFIX" && -d "$BREW_PREFIX/share/zsh/site-functions" ]]; then
+  fpath=("$BREW_PREFIX/share/zsh/site-functions" $fpath)
 fi
 
 if [[ -d /usr/share/zsh/vendor-completions ]]; then
   fpath+=(/usr/share/zsh/vendor-completions)
 fi
+typeset -U fpath
 
-autoload -Uz compinit add-zsh-hook is-at-least bashcompinit
+autoload -Uz compinit add-zsh-hook
 
 # Ignore insecure completion dirs silently (common on brew systems)
 zstyle ':completion:*' rehash true
@@ -188,7 +186,6 @@ fi
 _prompt_timestamp() {
   RPROMPT="%F{8}%D{%H:%M:%S}%f"
 }
-autoload -Uz add-zsh-hook
 add-zsh-hook precmd _prompt_timestamp
 
 # ── machine-local overrides ───────────────────────────────────────────────────

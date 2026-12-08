@@ -3,7 +3,12 @@ export VISUAL="vim"
 export PAGER="less"
 
 # Homebrew across macOS, Linuxbrew's shared prefix, and user-local Linuxbrew.
-if (( ${+commands[brew]} )); then
+# .zshenv runs for every zsh (scripts, `zsh -c`, tmux panes), so skip the brew
+# subprocess when a parent shell already set Homebrew up.
+if [[ -n "${HOMEBREW_PREFIX:-}" && -x "$HOMEBREW_PREFIX/bin/brew" ]]; then
+  path=("$HOMEBREW_PREFIX/bin" "$HOMEBREW_PREFIX/sbin" $path)
+  fpath=("$HOMEBREW_PREFIX/share/zsh/site-functions" $fpath)
+elif (( ${+commands[brew]} )); then
   eval "$(brew shellenv)"
 else
   for brew_bin in \
@@ -18,3 +23,8 @@ else
   done
   unset brew_bin
 fi
+
+# `brew shellenv` exports FPATH; un-export it so one zsh's function dirs never
+# leak into a child zsh of a different version (e.g. system zsh -> brew zsh).
+typeset +x FPATH
+typeset -U path fpath

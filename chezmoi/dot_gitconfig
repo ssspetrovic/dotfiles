@@ -2,17 +2,13 @@
 # NOTE: name and email are NOT set here — set them per-machine:
 #   git config --global user.name "Your Name"
 #   git config --global user.email "you@example.com"
-# Or use a local ~/.gitconfig.local (included below)
-
-[include]
-  path = ~/.gitconfig.local    # machine-specific overrides (name, email, etc.)
+# Or use a local ~/.gitconfig.local (included at the end, so it wins)
 
 [core]
   excludesfile = ~/.gitignore_global
   editor = vim
-  pager = delta               # use delta for diffs (installed via Brewfile)
+  pager = command -v delta >/dev/null 2>&1 && delta || less  # delta via Brewfile; less as fallback
   autocrlf = input            # normalize line endings on commit
-  whitespace = fix            # fix trailing whitespace
 
 [init]
   defaultBranch = main
@@ -33,7 +29,7 @@
   colorMoved = default
 
 [interactive]
-  diffFilter = delta --color-only
+  diffFilter = command -v delta >/dev/null 2>&1 && delta --color-only || cat
 
 [delta]
   navigate = true             # n/N to move between diff sections
@@ -87,7 +83,7 @@
   ui = auto
 
 # ── credential helper (OS-aware) ──────────────────────────────────────────────
-# This is overridden per-machine in ~/.gitconfig.local if needed
+# Override per-machine in ~/.gitconfig.local (start with an empty `helper =` to reset)
 [credential "https://github.com"]
   helper =
   helper = !gh auth git-credential
@@ -95,3 +91,9 @@
 [credential "https://gist.github.com"]
   helper =
   helper = !gh auth git-credential
+
+# ── machine-local overrides ───────────────────────────────────────────────────
+# Must stay last: later keys override earlier ones, so this lets
+# ~/.gitconfig.local override anything above (name, email, editor, helpers).
+[include]
+  path = ~/.gitconfig.local

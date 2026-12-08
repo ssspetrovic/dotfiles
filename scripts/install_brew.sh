@@ -23,6 +23,12 @@ if load_brew_shellenv; then
 fi
 
 # ── install ───────────────────────────────────────────────────────────────────
+# Homebrew refuses to install or run as root (common in WSL and containers).
+if [[ $(id -u) -eq 0 ]]; then
+  warning "Running as root: Homebrew does not support root, skipping it (re-run install.sh as a regular user to get the Brewfile tools)"
+  exit 0
+fi
+
 info "Installing Homebrew..."
 NONINTERACTIVE=1 /bin/bash -c \
   "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"

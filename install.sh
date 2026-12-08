@@ -76,6 +76,21 @@ change_shell_with_chsh() {
   fi
 }
 
+# On Linux prefer the distro zsh: a login shell inside the Homebrew prefix stops
+# working if brew breaks or is removed. macOS keeps whichever zsh is first in PATH.
+find_login_zsh() {
+  local candidate
+  if [[ "$OS" != "macos" ]]; then
+    for candidate in /usr/bin/zsh /bin/zsh; do
+      if [[ -x "$candidate" ]]; then
+        printf '%s\n' "$candidate"
+        return 0
+      fi
+    done
+  fi
+  command -v zsh
+}
+
 # ── source helpers ─────────────────────────────────────────────────────────────
 # shellcheck disable=SC1091
 source "$DOTFILES_DIR/scripts/detect_os.sh"
@@ -99,21 +114,29 @@ load_brew_shellenv || true
 # ── step 3: brew bundle ───────────────────────────────────────────────────────
 section "Brew Bundle"
 if command -v brew &>/dev/null; then
-  brew bundle --file="$DOTFILES_DIR/brew/Brewfile"
+  if ! brew bundle --file="$DOTFILES_DIR/brew/Brewfile"; then
+    warning "Some Brewfile entries failed to install; continuing (re-run: brew bundle --file=$DOTFILES_DIR/brew/Brewfile)"
+  fi
 else
   warning "brew not found, skipping Brewfile"
 fi
 
 # ── step 4: apply dotfiles via chezmoi ────────────────────────────────────────
 section "Applying dotfiles (chezmoi)"
-bash "$DOTFILES_DIR/scripts/apply_dotfiles.sh"
+if command -v chezmoi &>/dev/null; then
+  bash "$DOTFILES_DIR/scripts/apply_dotfiles.sh"
+else
+  warning "chezmoi not found (Homebrew step skipped or failed); dotfiles were not applied"
+fi
 
 # ── step 5: OS-specific extras ────────────────────────────────────────────────
 section "OS-specific setup"
 case "$OS" in
-  ubuntu) bash "$DOTFILES_DIR/os/ubuntu.sh" ;;
-  fedora) bash "$DOTFILES_DIR/os/fedora.sh" ;;
-  macos) bash "$DOTFILES_DIR/os/macos.sh" ;;
+  ubuntu | fedora | macos)
+    if ! bash "$DOTFILES_DIR/os/$OS.sh"; then
+      warning "os/$OS.sh failed; continuing"
+    fi
+    ;;
   arch | opensuse) info "No extra OS-specific steps for $OS yet" ;;
 esac
 
@@ -121,14 +144,15 @@ esac
 section "Default shell"
 if [[ $(id -u) -eq 0 && -z "${SUDO_USER:-}" && -z "${DOTFILES_TARGET_USER:-}" ]]; then
   warning "Running as root without SUDO_USER; skipping login shell change. Set DOTFILES_TARGET_USER to target another account."
+elif ! ZSH_PATH="$(find_login_zsh)"; then
+  warning "zsh not found; default shell was not changed"
 else
-  ZSH_PATH="$(command -v zsh)"
   CURRENT_LOGIN_SHELL="$(get_login_shell)"
   if [[ "$CURRENT_LOGIN_SHELL" == "$ZSH_PATH" ]]; then
     info "zsh is already the default shell"
   else
     info "Setting zsh as default shell..."
-    if ! grep -qF "$ZSH_PATH" /etc/shells; then
+    if ! grep -qxF "$ZSH_PATH" /etc/shells; then
       if [[ $(id -u) -eq 0 ]]; then
         echo "$ZSH_PATH" >>/etc/shells
       elif command -v sudo &>/dev/null; then
