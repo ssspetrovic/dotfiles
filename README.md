@@ -129,6 +129,7 @@ dotfiles/
 └── windows/            # Windows flow (PowerShell, independent of the above)
     ├── bootstrap.ps1   # irm-able entry point
     ├── install.ps1     # winget packages, then runs setup.ps1 in PowerShell 7
+    ├── install-winget.ps1 # registers or installs winget if it's missing
     ├── setup.ps1       # modules, theme, $PROFILE stub, font, Windows Terminal
     ├── profile.ps1     # the PowerShell 7 profile
     └── winget-packages.txt
@@ -160,7 +161,7 @@ Options: `-Theme <name>` picks another [oh-my-posh theme](https://ohmyposh.dev/d
 
 ### Manual prerequisites
 
-`install.ps1` does all of this for you. Use these steps if it stops early, or to prepare a machine by hand. Run them in a normal (non-admin) PowerShell window.
+`install.ps1` (and `bootstrap.ps1`) do all of this automatically. These are the same steps done by hand, for when the installer stops with a warning or you want to prepare a machine yourself. Run them in a normal (non-admin) PowerShell window.
 
 1. **Check that winget works.** winget comes with the "App Installer" app.
 
@@ -202,7 +203,9 @@ Options: `-Theme <name>` picks another [oh-my-posh theme](https://ohmyposh.dev/d
 
 | Step | Details |
 | ---- | ------- |
-| Execution policy | Sets Windows PowerShell's `CurrentUser` policy to `RemoteSigned` if it is `Undefined` or `Restricted`; leaves `AllSigned` and Group Policy settings alone. PowerShell 7 keeps its own setting; its installer defaults to `RemoteSigned` |
+| Unblock | Runs `Unblock-File` on the repo, so a ZIP download doesn't stop `profile.ps1` from loading |
+| Execution policy | Sets `CurrentUser` to `RemoteSigned` in both Windows PowerShell and PowerShell 7 (they keep separate settings) when scripts are blocked; leaves `AllSigned` and Group Policy settings alone |
+| winget setup | If winget is missing: registers App Installer for this user, or installs winget with the `Microsoft.WinGet.Client` module (`windows/install-winget.ps1`) |
 | winget | Packages in `windows/winget-packages.txt`: Git, PowerShell 7, Windows Terminal, oh-my-posh, GitHub CLI |
 | PowerShell modules | `CompletionPredictor` (parameter suggestions while typing) |
 | oh-my-posh theme | Downloads the chosen theme to `~/.config/ohmyposh/theme.omp.json` |

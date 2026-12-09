@@ -20,7 +20,16 @@ function Update-SessionPath {
                 [Environment]::GetEnvironmentVariable('Path', 'User')
 }
 
-# -- step 1: allow local scripts (needed for $PROFILE) ------------------------
+# -- step 1: unblock the repo -------------------------------------------------
+# A ZIP download marks every file as coming from the internet, and RemoteSigned
+# then refuses to load profile.ps1. Unblock-File is a no-op on cloned files.
+Write-Section 'Unblock repo files'
+$repoRoot = Split-Path $PSScriptRoot
+Get-ChildItem -Path $repoRoot -Recurse -File -ErrorAction SilentlyContinue |
+    Unblock-File -ErrorAction SilentlyContinue
+Write-Info "Unblocked files under $repoRoot"
+
+# -- step 2: allow local scripts (needed for $PROFILE) ------------------------
 Write-Section 'Execution policy'
 $policy = Get-ExecutionPolicy -Scope CurrentUser
 # A Group Policy setting wins over CurrentUser, and Set-ExecutionPolicy errors under it
@@ -43,35 +52,42 @@ if ($gpoPolicy) {
     Write-Info "CurrentUser policy already $policy"
 }
 
-# -- step 2: packages via winget ---------------------------------------------
+# -- step 3: packages via winget ---------------------------------------------
 Write-Section 'Packages (winget)'
 if ($SkipPackages) {
     Write-Info 'Skipped (-SkipPackages)'
-} elseif (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-    Write-Warn 'winget not found; install "App Installer" from the Microsoft Store, then re-run'
 } else {
-    $ids = Get-Content (Join-Path $PSScriptRoot 'winget-packages.txt') |
-        ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ }
-    foreach ($id in $ids) {
-        # In Windows PowerShell 5.1, redirected native stderr becomes error records,
-        # which 'Stop' would turn into a terminating error
-        $ErrorActionPreference = 'Continue'
-        winget list --id $id --exact --accept-source-agreements *> $null
-        $listed = $LASTEXITCODE -eq 0
-        $ErrorActionPreference = 'Stop'
-        if ($listed) {
-            Write-Info "$id already installed"
-            continue
+    # Registers or installs winget if it's missing; runs in Windows PowerShell
+    # because Add-AppxPackage doesn't load in PowerShell 7
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'install-winget.ps1')
+    $hasWinget = $LASTEXITCODE -eq 0
+    Update-SessionPath   # pick up a newly registered winget
+    if (-not $hasWinget) {
+        Write-Warn 'winget unavailable; skipping packages. Install "App Installer" from the Microsoft Store, then re-run'
+    } else {
+        $ids = Get-Content (Join-Path $PSScriptRoot 'winget-packages.txt') |
+            ForEach-Object { ($_ -replace '#.*$', '').Trim() } | Where-Object { $_ }
+        foreach ($id in $ids) {
+            # In Windows PowerShell 5.1, redirected native stderr becomes error records,
+            # which 'Stop' would turn into a terminating error
+            $ErrorActionPreference = 'Continue'
+            winget list --id $id --exact --accept-source-agreements *> $null
+            $listed = $LASTEXITCODE -eq 0
+            $ErrorActionPreference = 'Stop'
+            if ($listed) {
+                Write-Info "$id already installed"
+                continue
+            }
+            Write-Info "Installing $id..."
+            winget install --id $id --exact --source winget --silent `
+                --accept-package-agreements --accept-source-agreements
+            if ($LASTEXITCODE -ne 0) { Write-Warn "winget failed for $id (exit $LASTEXITCODE); continuing" }
         }
-        Write-Info "Installing $id..."
-        winget install --id $id --exact --source winget --silent `
-            --accept-package-agreements --accept-source-agreements
-        if ($LASTEXITCODE -ne 0) { Write-Warn "winget failed for $id (exit $LASTEXITCODE); continuing" }
+        Update-SessionPath
     }
-    Update-SessionPath
 }
 
-# -- step 3: hand off to PowerShell 7 ----------------------------------------
+# -- step 4: hand off to PowerShell 7 ----------------------------------------
 Write-Section 'Configuration (PowerShell 7)'
 $pwsh = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
 if (-not $pwsh) {
