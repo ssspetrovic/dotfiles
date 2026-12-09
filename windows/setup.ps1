@@ -25,6 +25,35 @@ function Backup-File([string]$Path) {
 $Pwsh7Guid = '{574e775e-4f2a-5b96-ac1e-a2962a402336}'
 $WinPsGuid = '{61c54bbd-c2c6-5271-96e7-009a87ff44bf}'
 
+# -- execution policy (PowerShell 7) -------------------------------------------
+# PowerShell 7 keeps its own policy, separate from the Windows PowerShell one
+# install.ps1 sets. Its MSI installer already allows local scripts; the Store and
+# ZIP builds may not, and then $PROFILE won't load.
+Write-Section 'Execution policy (PowerShell 7)'
+$policies = Get-ExecutionPolicy -List
+$gpoPolicy = $policies |
+    Where-Object { $_.Scope -in 'MachinePolicy', 'UserPolicy' -and $_.ExecutionPolicy -ne 'Undefined' } |
+    Select-Object -First 1
+# What a new shell gets: ignore the Process scope, which install.ps1's -ExecutionPolicy
+# Bypass sets for this run only. Undefined everywhere means Restricted.
+$effective = $policies |
+    Where-Object { $_.Scope -in 'CurrentUser', 'LocalMachine' -and $_.ExecutionPolicy -ne 'Undefined' } |
+    Select-Object -First 1 -ExpandProperty ExecutionPolicy
+if (-not $effective) { $effective = 'Restricted' }
+if ($gpoPolicy) {
+    Write-Warn "Execution policy is set by Group Policy ($($gpoPolicy.Scope): $($gpoPolicy.ExecutionPolicy)); leaving it alone"
+} elseif ($effective -eq 'Restricted') {
+    try {
+        Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force
+        Write-Info "Effective policy: $effective -> RemoteSigned (CurrentUser)"
+    } catch {
+        Write-Warn "Could not set execution policy: $($_.Exception.Message)"
+    }
+} else {
+    # Includes AllSigned, which is a deliberate choice and stays as it is
+    Write-Info "Effective policy already $effective"
+}
+
 # -- PowerShell modules -------------------------------------------------------
 Write-Section 'PowerShell modules'
 if (Get-Module CompletionPredictor -ListAvailable) {
