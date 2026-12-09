@@ -158,11 +158,51 @@ powershell -ExecutionPolicy Bypass -File $HOME\.dotfiles\windows\install.ps1
 
 Options: `-Theme <name>` picks another [oh-my-posh theme](https://ohmyposh.dev/docs/themes) (default `clean-detailed`); `-SkipPackages` skips winget and only re-applies configuration. `setup.ps1` can also be run on its own with `pwsh -NoProfile -File`.
 
+### Manual prerequisites
+
+`install.ps1` does all of this for you. Use these steps if it stops early, or to prepare a machine by hand. Run them in a normal (non-admin) PowerShell window.
+
+1. **Check that winget works.** winget comes with the "App Installer" app.
+
+   ```powershell
+   winget --version
+   ```
+
+   If the command isn't found, install or update [App Installer](https://apps.microsoft.com/detail/9NBLGGH4NNS1) from the Microsoft Store, then open a new window. winget is a normal program, so the execution policy below doesn't affect it.
+
+2. **Install PowerShell 7.** Windows only ships Windows PowerShell 5.1; the profile here is for PowerShell 7 (`pwsh`).
+
+   ```powershell
+   winget install --id Microsoft.PowerShell --exact --source winget
+   ```
+
+   Accept the admin prompt, then open a new window and check with `pwsh --version`.
+
+3. **Allow local scripts (execution policy).** The policy decides whether `.ps1` files, including `$PROFILE`, may run. `RemoteSigned` runs your own local scripts and only requires a signature on files downloaded from the internet. Windows PowerShell and PowerShell 7 each keep their own setting, so set it in both:
+
+   ```powershell
+   powershell -NoProfile -Command "Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force"
+   ```
+
+   ```powershell
+   pwsh -NoProfile -Command "Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force"
+   ```
+
+   Check the result in each shell with `Get-ExecutionPolicy -List`. If `MachinePolicy` or `UserPolicy` shows a value, Group Policy controls it (common on work machines) and these commands can't change it; ask your IT admin.
+
+4. **Unblock the repo if you downloaded it as a ZIP** (not needed for `git clone`). Windows marks downloaded files as coming from the internet, and `RemoteSigned` blocks them:
+
+   ```powershell
+   Get-ChildItem -Recurse $HOME\.dotfiles | Unblock-File
+   ```
+
+5. **Run the installer** as shown in [Already cloned](#already-cloned).
+
 ### What it does
 
 | Step | Details |
 | ---- | ------- |
-| Execution policy | Sets `CurrentUser` to `RemoteSigned` if it is `Undefined` or `Restricted`; leaves `AllSigned` and Group Policy settings alone |
+| Execution policy | Sets Windows PowerShell's `CurrentUser` policy to `RemoteSigned` if it is `Undefined` or `Restricted`; leaves `AllSigned` and Group Policy settings alone. PowerShell 7 keeps its own setting; its installer defaults to `RemoteSigned` |
 | winget | Packages in `windows/winget-packages.txt`: Git, PowerShell 7, Windows Terminal, oh-my-posh, GitHub CLI |
 | PowerShell modules | `CompletionPredictor` (parameter suggestions while typing) |
 | oh-my-posh theme | Downloads the chosen theme to `~/.config/ohmyposh/theme.omp.json` |
